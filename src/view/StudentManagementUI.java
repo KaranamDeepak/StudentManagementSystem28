@@ -1,19 +1,23 @@
 package view;
 
 import controller.StudentController;
-import model.Student;
-
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.List;
 import javax.swing.*;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import model.Student;
 
 public class StudentManagementUI extends JFrame {
-    JTextField regField, nameField, ageField, dobField, phoneField, gmailField, addressField;
-    JButton addButton, showButton, clearButton;
-    JTable studentTable;
-    DefaultTableModel tableModel;
-    StudentController controller = new StudentController();
+    private JTextField regField, nameField, ageField, dobField, phoneField, gmailField, addressField;
+    private JTextField searchField;
+    private JComboBox<String> searchCombo;
+    private JButton addButton, showButton, clearButton, editButton, deleteButton, searchButton, showAllButton;
+    private JTable studentTable;
+    private DefaultTableModel tableModel;
+    private final StudentController controller = new StudentController();
 
     public StudentManagementUI() {
         try {
@@ -21,23 +25,45 @@ public class StudentManagementUI extends JFrame {
         } catch (Exception ignored) {}
 
         setTitle("🎓 Student Management System");
-        setSize(900, 650);
+        setSize(950, 700);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout(15, 15));
         getContentPane().setBackground(new Color(245, 245, 245));
 
         Font font = new Font("Segoe UI", Font.PLAIN, 16);
 
-        // ===== Header Panel =====
-        JPanel headerPanel = new JPanel();
+        JPanel headerPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JLabel title = new JLabel("Student Management System");
         title.setFont(new Font("Segoe UI", Font.BOLD, 26));
         title.setForeground(new Color(33, 150, 243));
         headerPanel.add(title);
-        headerPanel.setBackground(new Color(240, 240, 240));
-        add(headerPanel, BorderLayout.NORTH);
+        headerPanel.setBackground(new Color(245, 245, 245));
 
-        // ===== Input Panel =====
+        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 10));
+        searchPanel.setBorder(new TitledBorder("Search Students"));
+        searchPanel.setBackground(new Color(245, 245, 245));
+
+        searchCombo = new JComboBox<>(new String[]{"Name", "Reg No"});
+        searchCombo.setFont(font);
+        searchField = new JTextField(18);
+        searchField.setFont(font);
+        searchButton = new JButton("Search");
+        showAllButton = new JButton("Show All");
+        styleButton(searchButton, font, new Color(33, 150, 243));
+        styleButton(showAllButton, font, new Color(96, 125, 139));
+
+        searchPanel.add(new JLabel("Search by:"));
+        searchPanel.add(searchCombo);
+        searchPanel.add(searchField);
+        searchPanel.add(searchButton);
+        searchPanel.add(showAllButton);
+
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.setBackground(new Color(245, 245, 245));
+        topPanel.add(headerPanel, BorderLayout.NORTH);
+        topPanel.add(searchPanel, BorderLayout.SOUTH);
+        add(topPanel, BorderLayout.NORTH);
+
         JPanel inputPanel = new JPanel(new GridLayout(7, 2, 12, 12));
         inputPanel.setBorder(new TitledBorder("Enter Student Details"));
         inputPanel.setBackground(Color.WHITE);
@@ -52,23 +78,26 @@ public class StudentManagementUI extends JFrame {
 
         add(inputPanel, BorderLayout.WEST);
 
-        // ===== Buttons Panel =====
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 10));
         addButton = new JButton("➕ Add Student");
         showButton = new JButton("📋 Show Students");
+        editButton = new JButton("✏️ Edit Marks");
+        deleteButton = new JButton("🗑️ Delete Student");
         clearButton = new JButton("🧹 Clear Table");
 
         styleButton(addButton, font, new Color(76, 175, 80));
         styleButton(showButton, font, new Color(33, 150, 243));
+        styleButton(editButton, font, new Color(255, 152, 0));
+        styleButton(deleteButton, font, new Color(211, 47, 47));
         styleButton(clearButton, font, new Color(244, 67, 54));
 
         buttonPanel.add(addButton);
         buttonPanel.add(showButton);
+        buttonPanel.add(editButton);
+        buttonPanel.add(deleteButton);
         buttonPanel.add(clearButton);
-
         add(buttonPanel, BorderLayout.SOUTH);
 
-        // ===== Table for Display =====
         String[] columns = {"Reg No", "Name", "Age", "DOB", "Phone", "Gmail", "Address"};
         tableModel = new DefaultTableModel(columns, 0);
         studentTable = new JTable(tableModel);
@@ -76,12 +105,12 @@ public class StudentManagementUI extends JFrame {
         studentTable.setRowHeight(24);
         studentTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 15));
         studentTable.getTableHeader().setBackground(new Color(220, 220, 220));
+        studentTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JScrollPane scrollPane = new JScrollPane(studentTable);
         scrollPane.setBorder(new TitledBorder("Student Records"));
         add(scrollPane, BorderLayout.CENTER);
 
-        // ===== Enter Key Navigation =====
         moveOnEnter(regField, nameField);
         moveOnEnter(nameField, ageField);
         moveOnEnter(ageField, dobField);
@@ -89,11 +118,26 @@ public class StudentManagementUI extends JFrame {
         moveOnEnter(phoneField, gmailField);
         moveOnEnter(gmailField, addressField);
         addressField.addActionListener(e -> addButton.doClick());
+        searchField.addActionListener(e -> searchButton.doClick());
 
-        // ===== Button Actions =====
         addButton.addActionListener(e -> addStudent());
         showButton.addActionListener(e -> showStudents());
+        editButton.addActionListener(e -> showSelectedStudentDetails());
+        deleteButton.addActionListener(e -> deleteSelectedStudent());
         clearButton.addActionListener(e -> tableModel.setRowCount(0));
+        searchButton.addActionListener(e -> searchStudents());
+        showAllButton.addActionListener(e -> showStudents());
+
+        studentTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    showSelectedStudentDetails();
+                }
+            }
+        });
+
+        showStudents();
     }
 
     private JTextField createField(JPanel panel, String label, Font font) {
@@ -137,29 +181,101 @@ public class StudentManagementUI extends JFrame {
 
             Student s = new Student(regNo, name, age, dob, phone, gmail, address);
             controller.addStudent(s);
+            addStudentToTable(s);
 
             JOptionPane.showMessageDialog(this, "✅ Student Added Successfully!");
             clearInputs();
-
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "❌ " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
-private void showStudents() {
-    tableModel.setRowCount(0);
-    for (Student s : controller.getAllStudents()) {
+
+    private void addStudentToTable(Student s) {
         tableModel.addRow(new Object[]{
                 s.getRegNo(), s.getName(), s.getAge(), s.getDob(),
                 s.getPhone(), s.getGmail(), s.getAddress()
         });
     }
-}
 
+    private void showStudents() {
+        populateTable(controller.getAllStudents());
+    }
 
+    private void populateTable(List<Student> students) {
+        tableModel.setRowCount(0);
+        for (Student s : students) {
+            addStudentToTable(s);
+        }
+    }
+
+    private void searchStudents() {
+        String query = searchField.getText().trim();
+        if (searchCombo.getSelectedItem().equals("Reg No")) {
+            try {
+                int regNo = Integer.parseInt(query);
+                populateTable(controller.searchById(regNo));
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "❌ Enter a valid 9-digit registration number.", "Search Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } else {
+            populateTable(controller.searchByName(query));
+        }
+    }
+
+    private void showSelectedStudentDetails() {
+        int row = studentTable.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Please select a student row first.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int regNo = Integer.parseInt(studentTable.getValueAt(row, 0).toString());
+        Student selected = controller.getStudentByRegNo(regNo);
+        if (selected != null) {
+            showStudentDetailsDialog(selected);
+        }
+    }
+
+    private void showStudentDetailsDialog(Student student) {
+        StudentDetailDialog dialog = new StudentDetailDialog(this, student, controller);
+        dialog.setVisible(true);
+        if (dialog.isSaved()) {
+            showStudents();
+        }
+    }
 
     private void clearInputs() {
-        regField.setText(""); nameField.setText(""); ageField.setText("");
-        dobField.setText(""); phoneField.setText(""); gmailField.setText(""); addressField.setText("");
+        regField.setText("");
+        nameField.setText("");
+        ageField.setText("");
+        dobField.setText("");
+        phoneField.setText("");
+        gmailField.setText("");
+        addressField.setText("");
         regField.requestFocus();
+    }
+
+    private void deleteSelectedStudent() {
+        int row = studentTable.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Please select a student row first.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int regNo = Integer.parseInt(studentTable.getValueAt(row, 0).toString());
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Are you sure you want to remove this student?",
+                "Confirm Delete",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            boolean removed = controller.removeStudent(regNo);
+            if (removed) {
+                showStudents();
+                JOptionPane.showMessageDialog(this, "✅ Student removed successfully.");
+            } else {
+                JOptionPane.showMessageDialog(this, "❌ Could not remove the selected student.", "Delete Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
     }
 }
